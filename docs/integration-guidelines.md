@@ -147,7 +147,13 @@ Sessions bridge virtual-assistant and watson-extension — they share the same R
 | virtual-assistant | `x-rh-identity` | Direct from 3scale/Clowder gateway |
 | watson-extension | `x-rh-session-id` | Looked up from session storage |
 
-Watson calls the extension with the session ID. The extension resolves the original user's identity from Redis and forwards it to downstream API calls.
+Watson calls the extension with the session ID. The extension resolves the original user's identity from Redis for user-scoped API calls.
+
+### Contact Org Admin
+
+The extension publishes the `console/rbac/request-access` event using the [Notifications in-cluster producer contract](https://gitlab.cee.redhat.com/core-platform-apps/notifications-docs/-/blob/master/docs/user-guide/send-notification.md#kafka). The existing topic is declared as `platform.notifications.ingress` in `deploy/clowdapp.yaml`. The client uses the resolved topic name and `SASL_SSL` broker settings from Clowder; it does not fall back to plaintext or HTTP. The session determines the target org and requester. The user's identity header is not a producer credential. The local client remains a no-op.
+
+A successful response means the broker acknowledged the event, not that an email has already been delivered. To verify a rollout in stage, submit one request as a non-admin in a test org, check the Notifications Event Log for that org, and confirm delivery to its test admin. The production deployment requires the usual VA revision promotion in `app-interface`.
 
 ## Error Handling
 
@@ -169,7 +175,6 @@ Watson-extension uses Clowder-provided endpoint URLs:
 | `ENDPOINT__CCX_SMART_PROXY__SERVICE__URL` | OCP Advisor |
 | `ENDPOINT__CHROME_SERVICE__API__URL` | Chrome Service |
 | `ENDPOINT__SOURCES_API__SVC__URL` | Sources |
-| `ENDPOINT__NOTIFICATIONS_GW__SERVICE__URL` | Notifications Gateway |
 | `ENDPOINT__NOTIFICATIONS_BACKEND__SERVICE__URL` | Notifications Backend |
 | `ENDPOINT__RBAC__SERVICE__URL` | RBAC |
 

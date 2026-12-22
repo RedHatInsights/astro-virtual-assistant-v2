@@ -33,7 +33,6 @@ from watson_extension.clients import (
     AdvisorURL,
     ChromeServiceURL,
     ContentSourcesURL,
-    NotificationsGWURL,
     PlatformNotificationsURL,
     RhsmURL,
     SourcesURL,
@@ -51,7 +50,7 @@ from watson_extension.clients.insights.content_sources import (
 from watson_extension.clients.insights.notifications import (
     NotificationClientNoOp,
     NotificationsClient,
-    NotificationsClientHttp,
+    NotificationsClientKafka,
 )
 from watson_extension.clients.insights.rhsm import (
     RhsmClient,
@@ -184,17 +183,17 @@ def injector_from_config(binder: injector.Binder) -> None:
             scope=quart_injector.RequestScope,
         )
     else:
-        # This injector is per request - as we should extract the data for each request.
+        from app_common_python import LoadedConfig
+
         binder.bind(
             AbstractUserIdentityProvider,
             quart_user_identity_provider,
             scope=quart_injector.RequestScope,
         )
-        binder.bind(
-            NotificationsClient,
-            NotificationsClientHttp,
-            scope=quart_injector.RequestScope,
-        )
+        # The publisher holds no user identity and is shared for the worker's lifetime.
+        publisher = NotificationsClientKafka(LoadedConfig.kafka)
+        binder.bind(NotificationsClient, to=publisher)
+        binder.injector.get(Quart).after_serving(publisher.close)
         binder.bind(
             RBACClient,
             RBACClientHttp,
@@ -230,9 +229,6 @@ def injector_from_config(binder: injector.Binder) -> None:
         ChromeServiceURL, to=config.chrome_service_url, scope=injector.singleton
     )
     binder.bind(SourcesURL, to=config.sources_url, scope=injector.singleton)
-    binder.bind(
-        NotificationsGWURL, to=config.notifications_gw_url, scope=injector.singleton
-    )
     binder.bind(
         PlatformNotificationsURL,
         to=config.platform_notifications_url,
