@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 import injector
 
@@ -23,7 +23,8 @@ class NotificationsCore:
             "bundle": "console",
             "application": "rbac",
             "event_type": "request-access",
-            "timestamp": datetime.now().isoformat(),
+            # Notifications expects an ISO local date-time in UTC, without an offset.
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
             "org_id": org_id,
             "context": {},
             "events": [
